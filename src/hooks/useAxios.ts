@@ -1,4 +1,6 @@
+import { API_ENDPOINTS } from "@/constants/APIEndpoints";
 import { STORAGE_KEYS } from "@/constants/base";
+import { clearSessionAndRedirect } from "@/contexts/authenticationContext";
 import AsyncStorageService from "@/utils/storage";
 import axios, { AxiosRequestConfig, AxiosResponse } from "axios";
 import { useMemo, useState } from "react";
@@ -31,6 +33,87 @@ const fileInstance = axios.create({
   timeout: 10000,
 });
 
+/*
+ * Attach the token once per instance, at module load.
+ *
+ * It used to be registered inside every request helper, so each call
+ * permanently added another interceptor to the same shared instance and every
+ * later request ran one more SecureStore read before it fired. The read still
+ * happens *inside* the interceptor — i.e. at request time, not at module load —
+ * so a partner who signs in after the app started is authenticated without a
+ * reload.
+ */
+const attachAuth = (target: typeof standardInstance) => {
+  target.interceptors.request.use(async (config) => {
+    try {
+      const accessToken = await AsyncStorageService.getItem(
+        STORAGE_KEYS.ACCESS_TOKEN
+      );
+      if (accessToken) {
+        config.headers.Authorization = `Token ${accessToken}`;
+      }
+    } catch {
+      // An unreadable token must not stop the request: a 401 is a clearer
+      // signal than a request that never leaves.
+    }
+    return config;
+  });
+};
+
+/** The requests that are allowed to 401. A wrong OTP legitimately 401s and its
+ *  message belongs on the OTP screen, not in a logout. */
+const AUTH_PATHS: string[] = [API_ENDPOINTS.SEND_OTP, API_ENDPOINTS.VERIFY_OTP];
+
+const isAuthPath = (url?: string) =>
+  !!url && AUTH_PATHS.some((path) => url.includes(path));
+
+/** One logout per dead token, however many requests discover it at once.
+ *  Re-armed by the next successful response, so the session that replaces it
+ *  can expire in its turn. */
+let handlingUnauthorized = false;
+
+/*
+ * A dead token, handled once and centrally.
+ *
+ * There is no refresh endpoint — the backend issues DRF authtokens — so the
+ * only correct answer to a 401 is to drop the credentials and send the partner
+ * to login. Screens used to render empty instead, which is what a shift looks
+ * like when the token dies halfway through it.
+ *
+ * Exported because report uploads post multipart through `fetch` and never pass
+ * an interceptor; a 401 there is the same dead token and must end the same way.
+ */
+export const handleUnauthorized = async (url?: string) => {
+  if (isAuthPath(url) || handlingUnauthorized) return;
+  handlingUnauthorized = true;
+  Toast.show({
+    type: "error",
+    text1: "Session expired",
+    text2: "Please sign in again.",
+  });
+  await clearSessionAndRedirect();
+};
+
+const attachUnauthorized = (target: typeof standardInstance) => {
+  target.interceptors.response.use(
+    (response) => {
+      handlingUnauthorized = false;
+      return response;
+    },
+    async (error) => {
+      if (error?.response?.status === 401) {
+        await handleUnauthorized(error?.config?.url);
+      }
+      return Promise.reject(error);
+    }
+  );
+};
+
+[standardInstance, chatInstance, fileInstance].forEach((target) => {
+  attachAuth(target);
+  attachUnauthorized(target);
+});
+
 interface DjangoErrorResponse {
   [key: string]: any;
   detail?: string;
@@ -52,19 +135,13 @@ const useAxios = <T>(
     return useChatInstance ? chatInstance : standardInstance;
   }, [useChatInstance]);
 
-  const getAccessToken = async () => {
-    try {
-      const accessToken = await AsyncStorageService.getItem(
-        STORAGE_KEYS.ACCESS_TOKEN
-      );
-      return accessToken;
-    } catch (error) {
-      console.log(error);
-      return null;
-    }
-  };
-
   const handleError = (error: any): void => {
+    // A dead token is announced once, by the 401 interceptor that also
+    // redirects. A second toast here would overwrite it with "Invalid token.".
+    if (error?.response?.status === 401 && !isAuthPath(error?.config?.url)) {
+      return;
+    }
+
     let errorMessage = "Something went wrong";
 
     try {
@@ -135,14 +212,6 @@ const useAxios = <T>(
     setError(null);
     setResponse(null);
 
-    instance.interceptors.request.use(async (config) => {
-      const accessToken = await getAccessToken();
-      if (accessToken) {
-        config.headers.Authorization = `Token ${accessToken}`;
-      }
-      return config;
-    });
-
     try {
       const response = await instance.get(localUrl ? localUrl : url, { params });
       setResponse(response.data);
@@ -165,14 +234,6 @@ const useAxios = <T>(
     setIsLoading(true);
     setError(null);
     setResponse(null);
-
-    instance.interceptors.request.use(async (config) => {
-      const accessToken = await getAccessToken();
-      if (accessToken) {
-        config.headers.Authorization = `Token ${accessToken}`;
-      }
-      return config;
-    });
 
     try {
       const response = await instance.post(localUrl ? localUrl : url, data);
@@ -200,14 +261,6 @@ const useAxios = <T>(
     setError(null);
     setResponse(null);
 
-    fileInstance.interceptors.request.use(async (config) => {
-      const accessToken = await getAccessToken();
-      if (accessToken) {
-        config.headers.Authorization = `Token ${accessToken}`;
-      }
-      return config;
-    });
-
     try {
       const response = await fileInstance.post(url, data);
       setResponse(response.data);
@@ -225,14 +278,6 @@ const useAxios = <T>(
     setIsLoading(true);
     setError(null);
     setResponse(null);
-
-    instance.interceptors.request.use(async (config) => {
-      const accessToken = await getAccessToken();
-      if (accessToken) {
-        config.headers.Authorization = `Token ${accessToken}`;
-      }
-      return config;
-    });
 
     try {
       const response = await instance.put(localUrl ? localUrl : url, data);
@@ -255,14 +300,6 @@ const useAxios = <T>(
     setError(null);
     setResponse(null);
 
-    instance.interceptors.request.use(async (config) => {
-      const accessToken = await getAccessToken();
-      if (accessToken) {
-        config.headers.Authorization = `Token ${accessToken}`;
-      }
-      return config;
-    });
-
     try {
       const response = await instance.patch(localUrl ? localUrl : url, data);
       setResponse(response.data);
@@ -284,14 +321,6 @@ const useAxios = <T>(
     setIsLoading(true);
     setError(null);
     setResponse(null);
-
-    instance.interceptors.request.use(async (config) => {
-      const accessToken = await getAccessToken();
-      if (accessToken) {
-        config.headers.Authorization = `Token ${accessToken}`;
-      }
-      return config;
-    });
 
     try {
       const response = await instance.delete(localUrl ? localUrl : url);

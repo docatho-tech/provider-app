@@ -105,6 +105,8 @@ export const BOOKING_STATUS = Object.freeze({
   REQUESTED: 'requested',
   CONFIRMED: 'confirmed',
   SLOT_ALLOTTED: 'slot_allotted',
+  /** Handed to a collection agent — a home pickup's step between slot and sample. */
+  ASSIGNED: 'assigned',
   PATIENT_ARRIVED: 'patient_arrived',
   SAMPLE_COLLECTED: 'sample_collected',
   TEST_DONE: 'test_done',
@@ -126,6 +128,7 @@ export const isBookingPending = (status: string) => status === BOOKING_STATUS.RE
 export const isBookingActive = (status: string) => ([
   BOOKING_STATUS.CONFIRMED,
   BOOKING_STATUS.SLOT_ALLOTTED,
+  BOOKING_STATUS.ASSIGNED,
   BOOKING_STATUS.PATIENT_ARRIVED,
   BOOKING_STATUS.SAMPLE_COLLECTED,
   BOOKING_STATUS.TEST_DONE,

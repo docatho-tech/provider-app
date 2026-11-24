@@ -51,7 +51,19 @@ const ProviderVideoConsultationLobby = () => {
         onLeave={async () => {
           // Awaited, so the detail screen's own fetch reads the closed
           // consultation rather than racing it and showing it still running.
-          await endCall({})
+          try {
+            await endCall({})
+          } catch {
+            // `requestPOST` rethrows, which used to leave the doctor in the
+            // room with no error and the appointment stuck `in_progress` —
+            // unratable and unpaid. Say so, then leave anyway: staying in a
+            // room they have hung up on helps nobody.
+            Toast.show({
+              type: 'error',
+              text1: 'Could not close the consultation',
+              text2: 'Mark it completed from the appointment if it stays open.',
+            })
+          }
           router.replace({
             pathname: '/appointments/[appointmentId]' as RelativePathString,
             params: { appointmentId, patient_name: patientName || 'Patient', scheduled_at: scheduledAt || '', status: 'completed' },

@@ -30,6 +30,7 @@ const STATUS_TOAST: Record<string, string> = {
   confirmed: 'Appointment accepted',
   completed: 'Appointment completed',
   cancelled: 'Appointment cancelled',
+  no_show: 'Marked as no show',
 }
 
 /**
@@ -82,9 +83,9 @@ const AppointmentDetail = () => {
     ],
   )
 
-  // There is one `cancelled` status for both of these, so the reason is the
-  // only thing that tells a no-show apart from a doctor calling in sick — and
-  // the two differ on whether the patient is owed their money back.
+  // A no-show has its own status: the two differ on whether the patient is owed
+  // their money back, and reconciliation cannot tell them apart from a reason
+  // string. The reason is still sent, because it is what the patient is shown.
   const confirmCancel = () => Alert.alert(
     'Cancel this appointment?',
     'The patient is told straight away. This cannot be undone from the app.',
@@ -92,7 +93,7 @@ const AppointmentDetail = () => {
       { text: 'Keep it', style: 'cancel' },
       {
         text: 'Patient did not show',
-        onPress: () => updateStatus('cancelled', 'Patient did not show up'),
+        onPress: () => updateStatus('no_show', 'Patient did not show up'),
       },
       {
         text: 'I cannot take it',
@@ -246,7 +247,7 @@ const AppointmentDetail = () => {
           <Card>
             <CardSection
               icon={<Feather name='x-circle' size={15} color={Colors.primaryTextColor} />}
-              title='Cancelled'
+              title={appointment.status === 'no_show' ? 'No show' : 'Cancelled'}
             />
             <CardRow first>
               <ThemedText size='small' style={{ color: Colors.secondaryTextColor }}>

@@ -1,12 +1,16 @@
 import BrandMark from '@/components/icons/Brand'
 import ProfileIcon from '@/components/icons/Profile'
 import { HomeHeader } from '@/components/layout/Headers'
+import { Card, CardRow, CardSection } from '@/components/ui/Card'
+import { EmptyRow } from '@/components/ui/Lists'
+import { ActionButton } from '@/components/ui/Primitives'
 import { Colors } from '@/constants/Colors'
 import { useProviderType } from '@/hooks/useProviderType'
 import Feather from '@expo/vector-icons/Feather'
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
 import { Tabs } from 'expo-router'
 import React from 'react'
+import { View } from 'react-native'
 
 /**
  * One tab bar per persona.
@@ -18,8 +22,28 @@ import React from 'react'
  * router tree, which is what the deep links from notifications resolve against.
  */
 const TabsLayout = () => {
-  const { isDoctor, isLab, isChemist, isLoading } = useProviderType();
+  const { isDoctor, isLab, isChemist, isLoading, persona, reload } = useProviderType();
   if (isLoading) return null;
+
+  // The profile call decides which app this is. Without it there is no honest
+  // tab bar to draw — the old code fell through to the pharmacy one — so the
+  // whole shell becomes a retry until the answer arrives.
+  if (persona === 'unknown') {
+    return (
+      <View className='flex-1 bg-page px-[16px] pt-[16px]'>
+        <Card>
+          <CardSection
+            icon={<Feather name='alert-circle' size={16} color={Colors.primaryTextColor} />}
+            title='Could not load your account'
+          />
+          <EmptyRow text='We could not read which kind of partner account this is. Check your connection and try again.' />
+          <CardRow>
+            <ActionButton title='Try again' tone='primary' onPress={reload} />
+          </CardRow>
+        </Card>
+      </View>
+    );
+  }
 
   return (
     <Tabs
