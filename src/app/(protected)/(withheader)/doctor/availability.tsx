@@ -123,6 +123,13 @@ const DoctorAvailability = () => {
   }
 
   const saveSlot = async () => {
+    // Only overlaps are rejected server-side, so a mistyped 17:00–09:00 window
+    // saved happily and then generated no bookable slot all day — a day that
+    // looks staffed and takes nothing.
+    if (endTime.getTime() <= startTime.getTime()) {
+      Toast.show({ type: 'error', text1: 'End time must be after start time' })
+      return
+    }
     const payload = {
       day_of_week: Number(dayOfWeek),
       start_time: formatTime(startTime),
