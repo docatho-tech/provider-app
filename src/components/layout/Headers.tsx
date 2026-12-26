@@ -25,7 +25,7 @@ export const HomeHeader = () => {
   const dispatch = useAppDispatch();
   const profileResponse = useAppSelector((state) => state.authentication.profile);
   const { requestGET, response: unreadResponse } = useAxios<{ unread: number }>(API_ENDPOINTS.NOTIFICATIONS_UNREAD_COUNT);
-  const { requestGET: getProvider, response: provider } = useAxios<{ name: string; city: string; location: string; logo_url: string }>(API_ENDPOINTS.GET_PROFILE_PROVIDER);
+  const { requestGET: getProvider, response: provider } = useAxios<{ name: string; city: string; location: string; logo_url: string; photo_url?: string }>(API_ENDPOINTS.GET_PROFILE_PROVIDER);
 
   useEffect(() => {
     dispatch(getProfileDetails());
@@ -63,7 +63,7 @@ export const HomeHeader = () => {
 
           <Pressable onPress={() => router.push('/profile')}>
             <Image
-              source={provider?.logo_url ? { uri: provider.logo_url } : Images.profileIcon}
+              source={provider?.photo_url ? { uri: provider.photo_url } : Images.profileIcon}
               className="w-[38px] h-[38px] rounded-full border-2 border-white/70"
             />
           </Pressable>

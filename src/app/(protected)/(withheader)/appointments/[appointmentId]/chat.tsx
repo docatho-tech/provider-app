@@ -8,7 +8,8 @@ import { ConsultationMessage } from '@/interfaces/healthcare'
 import { replaceUrlParams } from '@/utils/base'
 import { timeLabel } from '@/utils/schedule'
 import Feather from '@expo/vector-icons/Feather'
-import { useLocalSearchParams } from 'expo-router'
+import { Ionicons } from '@expo/vector-icons'
+import { RelativePathString, useLocalSearchParams, useRouter } from 'expo-router'
 import React, { useEffect, useRef, useState } from 'react'
 import {
   ActivityIndicator,
@@ -32,6 +33,7 @@ const POLL_MS = 10_000
 
 const ConsultationChat = () => {
   const { appointmentId, patientName } = useLocalSearchParams<{ appointmentId: string; patientName?: string }>()
+  const router = useRouter()
   const { bottom } = useCustomSafeAreaInsets()
   const [messages, setMessages] = useState<ConsultationMessage[]>([])
   const [draft, setDraft] = useState('')
@@ -86,9 +88,32 @@ const ConsultationChat = () => {
     }
   }
 
+  /*
+   * Both call buttons land in the same 100ms room as the appointment's video
+   * screen — there is one consultation and one room, not an audio stack beside
+   * a video one. `mode` only tells the lobby which call the doctor asked for.
+   */
+  const startCall = (mode: 'audio' | 'video') => router.push({
+    pathname: '/appointments/[appointmentId]/video' as RelativePathString,
+    params: { appointmentId, patientName: patientName || 'Patient', mode },
+  })
+
   return (
     <View className='flex-1 bg-page'>
-      <ScreenHeader title={patientName || 'Messages'} backButtonRoute='/appointments' />
+      <ScreenHeader
+        title={patientName || 'Messages'}
+        backButtonRoute='/appointments'
+        right={
+          <View className='flex-row items-center gap-x-[16px]'>
+            <Pressable hitSlop={10} onPress={() => startCall('audio')} accessibilityLabel='Start voice call'>
+              <Ionicons name='call' size={21} color={Colors.primary} />
+            </Pressable>
+            <Pressable hitSlop={10} onPress={() => startCall('video')} accessibilityLabel='Start video call'>
+              <Ionicons name='videocam' size={23} color={Colors.primary} />
+            </Pressable>
+          </View>
+        }
+      />
 
       {isLoading && messages.length === 0 ? (
         <ActivityIndicator className='mt-[40px]' color={Colors.primary} />

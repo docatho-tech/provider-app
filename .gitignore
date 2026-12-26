@@ -83,4 +83,7 @@ coverage/
 
 build/
 
-google-services.json
+# google-services.json is NOT a secret — it ships inside the APK and the
+# Gradle google-services plugin fails the build without it. EAS honours
+# .gitignore when uploading the project, so ignoring it broke store builds.
+!android/app/google-services.json

@@ -16,9 +16,12 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { Provider } from "react-redux";
 
 export default function RootLayout() {
-  let [fontsLoaded] = useFonts({...Fonts});
+  const [fontsLoaded, fontError] = useFonts({...Fonts});
 
-  if (!fontsLoaded) {
+  // Render on a font failure too: the tree below is what calls
+  // SplashScreen.hideAsync(), so returning null on an error leaves the splash
+  // up forever instead of falling back to the system font.
+  if (!fontsLoaded && !fontError) {
     return null;
   }
 

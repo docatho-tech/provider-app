@@ -41,12 +41,18 @@ const AuthProvider = ({ children }: PropsWithChildren) => {
   // const userAppConfigs = useAppSelector((state) => state.authentication.userAppConfigs);
 
   useEffect(() => {
+    // `finally`, because this is the only thing that hides the splash screen.
+    // Anything that throws in here and is not caught strands the app on the
+    // splash with no way out but a reinstall.
     const getTokenFromStorage = async () => {
-      const accessToken = await StorageService.getItem(STORAGE_KEYS.ACCESS_TOKEN);  
-      if(accessToken) {
-        setIsLoggedIn(true);
+      try {
+        const accessToken = await StorageService.getItem(STORAGE_KEYS.ACCESS_TOKEN);
+        if(accessToken) {
+          setIsLoggedIn(true);
+        }
+      } finally {
+        setIsReady(true);
       }
-      setIsReady(true);
     };
     getTokenFromStorage();
   }, []);

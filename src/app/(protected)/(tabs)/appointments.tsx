@@ -9,7 +9,7 @@ import { Colors } from '@/constants/Colors'
 import useAxios from '@/hooks/useAxios'
 import { ProviderAppointment } from '@/interfaces/healthcare'
 import { isOnline, isOpenAppointment, matchesQuery } from '@/utils/appointmentUi'
-import { groupByDay } from '@/utils/schedule'
+import { daysFromToday, groupByDay } from '@/utils/schedule'
 import Feather from '@expo/vector-icons/Feather'
 import { RelativePathString, useRouter } from 'expo-router'
 import React, { useEffect, useMemo, useState } from 'react'
@@ -34,10 +34,14 @@ const AppointmentsTab = () => {
 
   const { groups, inClinic, online, openCount, pastCount } = useMemo(() => {
     const all = response ?? []
+    // Open AND not on an earlier day. An unresolved booking from last month is
+    // overdue, not upcoming; it sits in Past where the doctor can still close it.
+    const isUpcoming = (a: ProviderAppointment) =>
+      isOpenAppointment(a.status) && daysFromToday(a.scheduled_at) >= 0
     // Newest first for what has already happened: a doctor opening Past is
     // looking for the consultation they just finished, not their first ever.
     const rows = all
-      .filter((a) => (tab === 'upcoming' ? isOpenAppointment(a.status) : !isOpenAppointment(a.status)))
+      .filter((a) => (tab === 'upcoming' ? isUpcoming(a) : !isUpcoming(a)))
       .filter((a) => matchesQuery(a, query))
       .sort((a, b) => {
         const diff = new Date(a.scheduled_at).getTime() - new Date(b.scheduled_at).getTime()
@@ -47,8 +51,8 @@ const AppointmentsTab = () => {
       groups: groupByDay(rows, (a) => a.scheduled_at),
       inClinic: rows.filter((a) => !isOnline(a.consultation_mode)).length,
       online: rows.filter((a) => isOnline(a.consultation_mode)).length,
-      openCount: all.filter((a) => isOpenAppointment(a.status)).length,
-      pastCount: all.filter((a) => !isOpenAppointment(a.status)).length,
+      openCount: all.filter(isUpcoming).length,
+      pastCount: all.filter((a) => !isUpcoming(a)).length,
     }
   }, [response, query, tab])
 

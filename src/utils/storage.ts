@@ -7,8 +7,20 @@ class StorageService {
      * @param value 
      * @returns 
      */
+    /**
+     * Reads never throw. Android's keystore can refuse to decrypt an entry
+     * written by an earlier install of the app, and `getItemAsync` rejects.
+     * An unreadable token is the same thing as no token — signed out — and a
+     * rejection here used to leave the splash screen up forever, because the
+     * caller that hides it awaits this.
+     */
     static async getItem(key: string) {
-        return await SecureStore.getItemAsync(key)
+        try {
+            return await SecureStore.getItemAsync(key);
+        } catch (error) {
+            console.log("Could not read", key, "from secure storage", error);
+            return null;
+        }
     }
 
     static async setItem(key: string, value: string) {
