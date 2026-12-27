@@ -3,6 +3,7 @@ import ThemedText from '@/components/common/ThemedText'
 import Input from '@/components/general/Input'
 import { API_ENDPOINTS } from '@/constants/APIEndpoints'
 import { Colors } from '@/constants/Colors'
+import { LoadFailed } from '@/components/ui/Primitives'
 import useAxios from '@/hooks/useAxios'
 import { ProviderBankDetails } from '@/interfaces/provider'
 import React, { useEffect, useState } from 'react'
@@ -18,7 +19,7 @@ const emptyBank: ProviderBankDetails = {
 
 const BankScreen = () => {
   const [form, setForm] = useState<ProviderBankDetails>(emptyBank)
-  const { requestGET, isLoading } = useAxios<ProviderBankDetails>(API_ENDPOINTS.BANK)
+  const { requestGET, isLoading, error: loadError } = useAxios<ProviderBankDetails>(API_ENDPOINTS.BANK)
   const { requestPATCH, isLoading: saving } = useAxios<ProviderBankDetails>(API_ENDPOINTS.BANK)
 
   const load = () => requestGET().then((r) => {
@@ -47,6 +48,9 @@ const BankScreen = () => {
   }
 
   if (isLoading) return <ActivityIndicator className='mt-[40px]' color={Colors.primary} />
+  // Never show the form after a failed load: Save would PATCH blanks over the
+  // partner's real payout details.
+  if (loadError) return <LoadFailed onRetry={load} message="Couldn't load your payout details." />
 
   return (
     <ScrollView className='flex-1 bg-white px-[5%] pt-[20px]'>

@@ -196,3 +196,16 @@ export const Avatar = ({ uri, name = '', size = 44, radius }: { uri?: string | n
     </View>
   )
 }
+
+/**
+ * What a screen shows when its first load fails. Without it a failed GET left
+ * the screen on a spinner forever (or, on the bank form, on an empty form
+ * whose Save would overwrite the partner's real details with blanks).
+ */
+export const LoadFailed = ({ onRetry, message = "Couldn't load this page." }: { onRetry: () => void; message?: string }) => (
+  <View className='items-center px-[10%] mt-[60px] gap-y-[16px]'>
+    <ThemedText size='subheading' className='font-semibold text-center'>{message}</ThemedText>
+    <ThemedText className='text-secondaryTextColor text-center'>Check your connection and try again.</ThemedText>
+    <ActionButton title='Try again' tone='outlinePrimary' size='sm' onPress={onRetry} />
+  </View>
+)
