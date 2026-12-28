@@ -4,6 +4,7 @@ import Input from '@/components/general/Input'
 import { API_ENDPOINTS } from '@/constants/APIEndpoints'
 import { Colors } from '@/constants/Colors'
 import useAxios from '@/hooks/useAxios'
+import { LoadFailed } from '@/components/ui/Primitives'
 import { useRouter } from 'expo-router'
 import React, { useEffect, useState } from 'react'
 import { ActivityIndicator, Pressable, ScrollView, Switch, View } from 'react-native'
@@ -40,10 +41,11 @@ const MODES = [
 const DoctorPracticeProfile = () => {
   const router = useRouter()
   const [profile, setProfile] = useState<DoctorProfile | null>(null)
-  const { requestGET, isLoading } = useAxios<DoctorProfile>(API_ENDPOINTS.DOCTOR_PROFILE)
+  const { requestGET, isLoading, error: loadError } = useAxios<DoctorProfile>(API_ENDPOINTS.DOCTOR_PROFILE)
   const { requestPATCH, isLoading: saving } = useAxios(API_ENDPOINTS.DOCTOR_PROFILE)
 
-  useEffect(() => { requestGET().then((r) => { if (r.status === 200) setProfile(r.data) }) }, [])
+  const load = () => requestGET().then((r) => { if (r.status === 200) setProfile(r.data) })
+  useEffect(() => { load() }, [])
 
   const toggleMode = (mode: string) => setProfile((p) => p && ({
     ...p,
@@ -79,6 +81,7 @@ const DoctorPracticeProfile = () => {
     Toast.show({ type: 'error', text1: 'Could not save your profile', text2: 'Please try again.' })
   }
 
+  if (loadError && !isLoading) return <LoadFailed onRetry={load} message="Couldn't load your profile." />
   if (isLoading || !profile) return <ActivityIndicator className='mt-[40px]' color={Colors.primary} />
 
   return (

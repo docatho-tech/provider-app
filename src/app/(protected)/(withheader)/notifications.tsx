@@ -13,6 +13,7 @@ import {
   filterParams,
   notificationView,
 } from '@/utils/notificationUi'
+import { openNotification } from '@/utils/notificationRoute'
 import { groupByRecency, timeLabel } from '@/utils/schedule'
 import Feather from '@expo/vector-icons/Feather'
 import { RelativePathString, useRouter } from 'expo-router'
@@ -94,6 +95,11 @@ const NotificationsScreen = () => {
       })
     } else if (item.order) {
       router.push(`/orders/${item.order}` as RelativePathString)
+    } else if (item.data?.diagnostic_booking_id) {
+      // A lab's booking notifications carry only this id; the row used to
+      // ignore it, so tapping a new booking did nothing. Same mapping as a
+      // tapped push.
+      openNotification(router, { ...item.data, type: item.notification_type })
     }
   }
 

@@ -13,6 +13,7 @@ import { useAppDispatch, useAppSelector } from '@/hooks/useStoreHooks'
 import { useProviderType } from '@/hooks/useProviderType'
 import { getProfileDetails } from '@/store/slices/authenticationSlice'
 import { getFormattedDate } from '@/utils/base'
+import { Avatar } from '@/components/ui/Primitives'
 import { Formik, FormikHelpers } from 'formik'
 import { RelativePathString, useRouter } from 'expo-router'
 import React, { useContext, useEffect, useState } from 'react'
@@ -29,7 +30,7 @@ const Profile = () => {
   const dispatch = useAppDispatch()
   const profileResponse = useAppSelector((state) => state.authentication.profile)
   const { requestPATCH: updateProfile, isLoading: isUpdatingProfile } = useAxios<{detail: string}>(API_ENDPOINTS.UPDATE_PROFILE)
-  const { requestGET: getProviderProfile, response: providerProfile } = useAxios<{ name: string; specialty: string; provider_type: string }>(API_ENDPOINTS.GET_PROFILE_PROVIDER)
+  const { requestGET: getProviderProfile, response: providerProfile } = useAxios<{ name: string; specialty: string; provider_type: string; photo_url?: string }>(API_ENDPOINTS.GET_PROFILE_PROVIDER)
   const [showDatePicker, setShowDatePicker] = useState(false)
   const [formInitialValues, setFormInitialValues] = useState(initialValues)
 
@@ -61,11 +62,14 @@ const Profile = () => {
       <SafeAreaView className='flex-1 bg-white'>
         <View className='px-[7%] py-[20px]'>
           {providerProfile && (
-            <View className='mb-[16px] p-[12px] bg-primary/5 rounded-[12px] border border-primary/10'>
-              <ThemedText className='font-semibold'>{providerProfile.name}</ThemedText>
-              <ThemedText size='small' className='text-secondaryTextColor mt-[4px]'>
-                {providerProfile.provider_type}{providerProfile.specialty ? ` · ${providerProfile.specialty}` : ''}
-              </ThemedText>
+            <View className='mb-[16px] p-[12px] bg-primary/5 rounded-[12px] border border-primary/10 flex-row items-center gap-x-[12px]'>
+              <Avatar uri={providerProfile.photo_url} name={providerProfile.name} size={52} />
+              <View className='flex-1'>
+                <ThemedText className='font-semibold'>{providerProfile.name}</ThemedText>
+                <ThemedText size='small' className='text-secondaryTextColor mt-[4px]'>
+                  {providerProfile.provider_type}{providerProfile.specialty ? ` · ${providerProfile.specialty}` : ''}
+                </ThemedText>
+              </View>
             </View>
           )}
           <Formik initialValues={formInitialValues} onSubmit={handleUpdateProfile} validationSchema={profileValidation}

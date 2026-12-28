@@ -17,15 +17,17 @@ export const STATUS_COLORS: Record<string, { bg: string; text: string; label: st
   completed: { bg: '#E5E7EB', text: '#374151', label: 'Completed' },
   cancelled: { bg: '#FEE2E2', text: '#B91C1C', label: 'Cancelled' },
   rejected: { bg: '#FEE2E2', text: '#B91C1C', label: 'Declined' },
+  no_show: { bg: '#FEE2E2', text: '#B91C1C', label: 'No show' },
 }
 
 export function getStatusMeta(status: string) {
   return STATUS_COLORS[status] ?? { bg: Colors.iconPill, text: Colors.primary, label: status.replace('_', ' ') }
 }
 
-/** Everything the doctor still has to do something about. */
+/** Everything the doctor still has to do something about. `no_show` is as
+ *  terminal as `cancelled` — the slot is gone either way. */
 export const isOpenAppointment = (status: string) =>
-  !['completed', 'cancelled', 'rejected'].includes(status)
+  !['completed', 'cancelled', 'rejected', 'no_show'].includes(status)
 
 export const isOnline = (mode?: string) => mode === 'online'
 
@@ -91,7 +93,7 @@ export function getAppointmentSteps(a: AppointmentLike): { key: string; label: s
   const confirmed = ['confirmed', 'in_progress', 'completed'].includes(a.status)
   const inCall = a.status === 'in_progress'
   const done = a.status === 'completed'
-  const cancelled = ['cancelled', 'rejected'].includes(a.status)
+  const cancelled = ['cancelled', 'rejected', 'no_show'].includes(a.status)
 
   if (cancelled) {
     return [

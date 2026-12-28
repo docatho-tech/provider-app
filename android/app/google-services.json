@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "220568424571",
+    "project_id": "docatho-854bb",
+    "storage_bucket": "docatho-854bb.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:220568424571:android:078ff4a8ec9f62e87652de",
+        "android_client_info": {
+          "package_name": "com.docatho.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDh6i-58xYMytgGNQryeDMKxn23o1RISMQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:220568424571:android:35d9f621e8cb96ba7652de",
+        "android_client_info": {
+          "package_name": "com.docathopartner.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDh6i-58xYMytgGNQryeDMKxn23o1RISMQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

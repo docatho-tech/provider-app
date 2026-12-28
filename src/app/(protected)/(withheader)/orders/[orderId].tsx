@@ -2,7 +2,7 @@ import ThemedText from '@/components/common/ThemedText'
 import Box from '@/components/icons/Box'
 import { ScreenHeader } from '@/components/layout/Headers'
 import { Card, CardRow, CardSection } from '@/components/ui/Card'
-import { ActionButton, Avatar, Chip, CircleIcon, IconPill, StickyFooter } from '@/components/ui/Primitives'
+import { ActionButton, Avatar, Chip, CircleIcon, IconPill, LoadFailed, StickyFooter } from '@/components/ui/Primitives'
 import Confirmation from '@/components/common/Confirmation'
 import Select from '@/components/general/Select'
 import { API_ENDPOINTS } from '@/constants/APIEndpoints'
@@ -58,7 +58,7 @@ const OrderDetail = () => {
   const [checked, setChecked] = useState<Record<number, boolean>>({})
   const [updating, setUpdating] = useState(false)
 
-  const { requestGET: getOrderDetails, response: order } = useAxios<iOrderDetailsResponse>(
+  const { requestGET: getOrderDetails, response: order, error: loadError, isLoading: loadingOrder } = useAxios<iOrderDetailsResponse>(
     replaceUrlParams(API_ENDPOINTS.ORDER_DETAILS, { orderId }), true,
   )
   const { requestPATCH: updateOrderStatus } = useAxios<iOrder>(API_ENDPOINTS.UPDATE_ORDER_STATUS, true)
@@ -109,7 +109,9 @@ const OrderDetail = () => {
     return (
       <View className='flex-1 bg-page'>
         <ScreenHeader title='Order' backButtonRoute='/' />
-        <ActivityIndicator className='mt-[40px]' color={Colors.primary} />
+        {loadError && !loadingOrder
+          ? <LoadFailed onRetry={() => getOrderDetails()} message="Couldn't load this order." />
+          : <ActivityIndicator className='mt-[40px]' color={Colors.primary} />}
       </View>
     )
   }

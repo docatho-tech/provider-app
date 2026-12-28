@@ -14,8 +14,12 @@ export interface ProviderProfile {
   location?: string
 }
 
-/** The three personas the app has screens for. */
-export type Persona = 'doctor' | 'lab' | 'pharmacy'
+/**
+ * The three personas the app has screens for, and the one it has no screens
+ * for: `unknown` means the profile call has not answered. It is deliberately
+ * not a persona — guessing one hands a doctor the pharmacy app.
+ */
+export type Persona = 'doctor' | 'lab' | 'pharmacy' | 'unknown'
 
 /**
  * `Lab` and `Diagnostic Center` are two `provider_type` values for one persona:
@@ -27,28 +31,39 @@ const LAB_TYPES = ['Lab', 'Diagnostic Center']
 
 export function useProviderType() {
   const [providerType, setProviderType] = useState<string | null>(null)
+  const [failed, setFailed] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
   const { requestGET } = useAxios<ProviderProfile>(API_ENDPOINTS.GET_PROFILE_PROVIDER)
 
-  useEffect(() => {
-    const load = async () => {
-      const token = await StorageService.getItem(STORAGE_KEYS.ACCESS_TOKEN)
-      if (!token) { setIsLoading(false); return }
-      try {
-        const res = await requestGET()
-        if (res.status === 200) setProviderType(res.data.provider_type)
-      } finally { setIsLoading(false) }
-    }
-    load()
-  }, [])
+  const load = async () => {
+    setIsLoading(true)
+    const token = await StorageService.getItem(STORAGE_KEYS.ACCESS_TOKEN)
+    if (!token) { setFailed(true); setIsLoading(false); return }
+    try {
+      const res = await requestGET()
+      // `requestGET` returns the error object rather than throwing, so a failed
+      // call has no 200 and no `provider_type` — which must stay unknown.
+      if (res?.status === 200 && res.data?.provider_type) {
+        setProviderType(res.data.provider_type)
+        setFailed(false)
+      } else {
+        setFailed(true)
+      }
+    } catch {
+      setFailed(true)
+    } finally { setIsLoading(false) }
+  }
+
+  useEffect(() => { load() }, [])
 
   const isDoctor = providerType === 'Doctor'
   const isLab = LAB_TYPES.includes(providerType ?? '')
-  // The fallback: an unrecognised partner type sees the pharmacy queue, which
-  // is what every provider account saw before there was more than one persona.
-  const isChemist = !isDoctor && !isLab
+  // An unrecognised type on a profile we *did* read is a pharmacy — that is the
+  // backend's default partner. A profile we could not read is nothing: a doctor
+  // whose call timed out used to be handed the pharmacy app.
+  const isChemist = providerType !== null && !isDoctor && !isLab
 
-  const persona: Persona = isDoctor ? 'doctor' : isLab ? 'lab' : 'pharmacy'
+  const persona: Persona = isDoctor ? 'doctor' : isLab ? 'lab' : isChemist ? 'pharmacy' : 'unknown'
 
-  return { providerType, persona, isDoctor, isLab, isChemist, isLoading }
+  return { providerType, persona, isDoctor, isLab, isChemist, isLoading, failed, reload: load }
 }

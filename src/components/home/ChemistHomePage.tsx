@@ -48,7 +48,7 @@ export const TAB_ITEMS = Object.freeze({
  * needs the rider and the ETA; a delivered one needs the money and the invoice.
  */
 export default function ChemistHomePage() {
-  const { requestGET: getOrderList, response: orderListResponse, isLoading, error } = useAxios<iOrderListResponse>(API_ENDPOINTS.ORDER_LIST, true)
+  const { requestGET: getOrderList, isLoading, error } = useAxios<iOrderListResponse>(API_ENDPOINTS.ORDER_LIST, true)
   const { requestPATCH: updateOrderStatus } = useAxios<iOrder>(API_ENDPOINTS.UPDATE_ORDER_STATUS, true)
 
   const [selectedStatus, setSelectedStatus] = useState<string>(TAB_ITEMS.new.value)
@@ -59,20 +59,36 @@ export default function ChemistHomePage() {
   const [actionOrderId, setActionOrderId] = useState<number | null>(null)
   const [confirmAction, setConfirmAction] = useState<{ title: string; description: string; onConfirm: () => void } | null>(null)
 
+  // Pages accumulate here: the hook's `response` holds only the last page (and
+  // is nulled while a request is in flight), so rendering it straight made
+  // scrolling replace orders 1-10 with 11-20.
+  const [orders, setOrders] = useState<iOrder[]>([])
+  const [nextUrl, setNextUrl] = useState<string | null>(null)
+  const [counts, setCounts] = useState<iOrderListResponse['counts'] | undefined>(undefined)
+
   const loadOrders = useCallback(
-    (page = 1) => getOrderList({ page, page_size: 10, bucket: selectedStatus }),
+    (page = 1) => getOrderList({ page, page_size: 10, bucket: selectedStatus }).then((r) => {
+      if (r.status !== 200) return
+      setNextUrl(r.data.next ?? null)
+      setCounts(r.data.counts)
+      setOrders((prev) => {
+        if (page === 1) return r.data.results
+        const seen = new Set(prev.map((o) => o.id))
+        return [...prev, ...r.data.results.filter((o) => !seen.has(o.id))]
+      })
+    }),
     [selectedStatus, getOrderList],
   )
 
-  useEffect(() => { loadOrders(1) }, [selectedStatus])
+  useEffect(() => { setOrders([]); setNextUrl(null); loadOrders(1) }, [selectedStatus])
 
   const displayedOrders = useMemo(() => {
-    const results = orderListResponse?.results || []
+    const results = orders
     const needle = query.trim().toLowerCase()
     if (!needle) return results
     return results.filter((order) => [order.order_number, order.user_name]
       .some((field) => (field ?? '').toLowerCase().includes(needle)))
-  }, [orderListResponse, query])
+  }, [orders, query])
 
   useEffect(() => {
     if (deliveryTarget?.minutes) handleMarkAsDelivered(deliveryTarget.orderID, deliveryTarget.minutes)
@@ -83,8 +99,8 @@ export default function ChemistHomePage() {
   ), [])
 
   const handlePageChange = () => {
-    if (!orderListResponse?.next) return null
-    const nextPageNumber = getNextPageNumberFromURL(orderListResponse.next)
+    if (!nextUrl || isLoading) return null
+    const nextPageNumber = getNextPageNumberFromURL(nextUrl)
     if (nextPageNumber) loadOrders(nextPageNumber)
     return nextPageNumber
   }
@@ -124,7 +140,6 @@ export default function ChemistHomePage() {
 
   // Every tab carries its own number, as the design shows them: the list
   // response counts all three buckets, not just the one being read.
-  const counts = orderListResponse?.counts
   const tabs = Object.values(TAB_ITEMS).map((tab) => ({
     label: tab.label,
     value: tab.value,
@@ -138,7 +153,7 @@ export default function ChemistHomePage() {
         <SegmentedTabs tabs={tabs} value={selectedStatus} onChange={setSelectedStatus} />
       </View>
 
-      {isLoading && !orderListResponse ? (
+      {isLoading && orders.length === 0 ? (
         <ActivityIndicator className='mt-[40px]' color={Colors.primary} />
       ) : (
         <CustomFlatList
@@ -176,7 +191,7 @@ export default function ChemistHomePage() {
               </ThemedText>
             </View>
           }
-          useInfiniteScroll={!!orderListResponse?.next}
+          useInfiniteScroll={!!nextUrl}
           infiniteScrollAction={handlePageChange}
           extraProps={{ refreshControl: <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.primary} /> }}
         />

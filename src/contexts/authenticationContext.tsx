@@ -1,10 +1,23 @@
 import { STORAGE_KEYS } from "@/constants/base";
 import { useAppDispatch } from "@/hooks/useStoreHooks";
 import StorageService from "@/utils/storage";
-import { RelativePathString, SplashScreen, useRouter } from "expo-router";
+import { RelativePathString, router, SplashScreen, useRouter } from "expo-router";
 import { createContext, PropsWithChildren, useEffect, useState } from "react";
 
 SplashScreen.preventAutoHideAsync();
+
+/**
+ * Drop the stored session and send the user back to login.
+ *
+ * Module-level and imperative because the axios 401 interceptor is not a
+ * component and cannot read `logOut` off the context — and the two must not
+ * clear different keys or redirect to different places.
+ */
+export const clearSessionAndRedirect = async () => {
+  await StorageService.removeItem(STORAGE_KEYS.ACCESS_TOKEN);
+  await StorageService.removeItem(STORAGE_KEYS.REFRESH_TOKEN);
+  router.replace("/login");
+};
 
 type AuthState = {
   isLoggedIn: boolean;
@@ -28,12 +41,18 @@ const AuthProvider = ({ children }: PropsWithChildren) => {
   // const userAppConfigs = useAppSelector((state) => state.authentication.userAppConfigs);
 
   useEffect(() => {
+    // `finally`, because this is the only thing that hides the splash screen.
+    // Anything that throws in here and is not caught strands the app on the
+    // splash with no way out but a reinstall.
     const getTokenFromStorage = async () => {
-      const accessToken = await StorageService.getItem(STORAGE_KEYS.ACCESS_TOKEN);  
-      if(accessToken) {
-        setIsLoggedIn(true);
+      try {
+        const accessToken = await StorageService.getItem(STORAGE_KEYS.ACCESS_TOKEN);
+        if(accessToken) {
+          setIsLoggedIn(true);
+        }
+      } finally {
+        setIsReady(true);
       }
-      setIsReady(true);
     };
     getTokenFromStorage();
   }, []);
@@ -69,10 +88,8 @@ const AuthProvider = ({ children }: PropsWithChildren) => {
 
   const logOut = async () => {
     try {
-      await StorageService.removeItem(STORAGE_KEYS.ACCESS_TOKEN);
-      await StorageService.removeItem(STORAGE_KEYS.REFRESH_TOKEN);
       setIsLoggedIn(false);
-      router.replace("/login");
+      await clearSessionAndRedirect();
     } catch (error) {
       console.log("Error logging out", error);
       throw error;

@@ -17,7 +17,9 @@ const PrimaryButton = ({ title, startIcon, endIcon, onPress = undefined, classNa
     <TouchableOpacity
       onPress={onPress ? onPress : undefined}
       className={`w-full bg-primary text-white flex font-extralight justify-center items-center h-[40px] rounded-default flex-row gap-3 ${className} ${disabled ? 'opacity-50' : ''}`}
-      disabled={disabled}
+      // loading blocks taps too: every save passes only `loading`, so a
+      // second tap while the request was in flight sent it twice.
+      disabled={disabled || loading}
     >
       {startIcon && startIcon}
       <ThemedText size='standard' className='font-semibold text-white ml-2'>{title}</ThemedText>

@@ -20,11 +20,24 @@ const CHECKLIST = [
   { icon: 'medkit' as const, text: 'Patient chart ready for notes' },
 ]
 
+const AUDIO_CHECKLIST = [
+  { icon: 'wifi' as const, text: 'Stable internet connection' },
+  { icon: 'mic' as const, text: 'Microphone enabled' },
+  { icon: 'medkit' as const, text: 'Patient chart ready for notes' },
+]
+
 const ProviderVideoConsultationLobby = () => {
   const router = useRouter()
-  const { appointmentId, patientName, scheduledAt } = useLocalSearchParams<{
-    appointmentId: string; patientName?: string; scheduledAt?: string
+  const { appointmentId, patientName, scheduledAt, mode } = useLocalSearchParams<{
+    appointmentId: string; patientName?: string; scheduledAt?: string; mode?: string
   }>()
+  /*
+   * A voice call is the same room, not a second call stack. `HMSPrebuilt` (room-kit
+   * 1.3.2) exposes no option to join with the camera muted and the SDK instance it
+   * builds is not reachable from here, so this cannot silently start video-off —
+   * the lobby says to turn the camera off instead of pretending.
+   */
+  const audioOnly = mode === 'audio'
   const [tokenData, setTokenData] = useState<iVideoTokenResponse | null>(null)
   const [joining, setJoining] = useState(false)
   const videoTokenUrl = replaceUrlParams(API_ENDPOINTS.APPOINTMENT_VIDEO_TOKEN, { appointmentId })
@@ -51,7 +64,19 @@ const ProviderVideoConsultationLobby = () => {
         onLeave={async () => {
           // Awaited, so the detail screen's own fetch reads the closed
           // consultation rather than racing it and showing it still running.
-          await endCall({})
+          try {
+            await endCall({})
+          } catch {
+            // `requestPOST` rethrows, which used to leave the doctor in the
+            // room with no error and the appointment stuck `in_progress` —
+            // unratable and unpaid. Say so, then leave anyway: staying in a
+            // room they have hung up on helps nobody.
+            Toast.show({
+              type: 'error',
+              text1: 'Could not close the consultation',
+              text2: 'Mark it completed from the appointment if it stays open.',
+            })
+          }
           router.replace({
             pathname: '/appointments/[appointmentId]' as RelativePathString,
             params: { appointmentId, patient_name: patientName || 'Patient', scheduled_at: scheduledAt || '', status: 'completed' },
@@ -69,9 +94,13 @@ const ProviderVideoConsultationLobby = () => {
         <ThemedText size='largeHeading' className='font-bold'>Before you join</ThemedText>
         {patientName ? <ThemedText className='mt-[8px] font-semibold text-[17px]'>{patientName}</ThemedText> : null}
         {scheduledLabel ? <ThemedText size='small' className='text-secondaryTextColor mt-[4px]'>{scheduledLabel}</ThemedText> : null}
-        <ThemedText className='text-secondaryTextColor mt-[16px]'>Encrypted consultation. Add prescription notes after the call.</ThemedText>
+        <ThemedText className='text-secondaryTextColor mt-[16px]'>
+          {audioOnly
+            ? 'Encrypted consultation. Turn your camera off in the call controls for a voice-only call.'
+            : 'Encrypted consultation. Add prescription notes after the call.'}
+        </ThemedText>
         <View className='mt-[16px] gap-[10px]'>
-          {CHECKLIST.map((item) => (
+          {(audioOnly ? AUDIO_CHECKLIST : CHECKLIST).map((item) => (
             <View key={item.text} className='flex-row items-center gap-[10px]'>
               <Ionicons name={item.icon} size={18} color={Colors.primary} />
               <ThemedText size='small'>{item.text}</ThemedText>
@@ -81,7 +110,7 @@ const ProviderVideoConsultationLobby = () => {
       </View>
       <View className='mt-[24px]'>
         {joining ? <ActivityIndicator color={Colors.primary} size='large' /> : (
-          <PrimaryButton title='Join video consultation' onPress={joinCall} />
+          <PrimaryButton title={audioOnly ? 'Join voice consultation' : 'Join video consultation'} onPress={joinCall} />
         )}
       </View>
     </View>

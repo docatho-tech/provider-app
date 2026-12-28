@@ -1,5 +1,6 @@
 import { API_ENDPOINTS } from "@/constants/APIEndpoints";
 import { STORAGE_KEYS } from "@/constants/base";
+import { handleUnauthorized } from "@/hooks/useAxios";
 import { fetchImageFromUri } from "@/utils/base";
 import StorageService from "@/utils/storage";
 import * as DocumentPicker from "expo-document-picker";
@@ -60,6 +61,11 @@ const useFileUpload = (mediaTypes: string[] = ['images']) => {
       name: asset.name || 'report.pdf',
       type: asset.mimeType || 'application/pdf',
     } as unknown as Blob);
+    // Everything picked here is a medical document — a lab report, a
+    // prescription sheet — so it goes to the private prefix and comes back as
+    // a `private:<key>` reference instead of a public URL. The server signs
+    // that key per read; what we hand on is the reference, never a URL.
+    body.append('private', '1');
 
     setIsUploading(true);
     try {
@@ -71,6 +77,12 @@ const useFileUpload = (mediaTypes: string[] = ['images']) => {
         headers: token ? { Authorization: `Token ${token}` } : undefined,
         body,
       });
+      if (response.status === 401) {
+        // Raw `fetch`, so no interceptor sees this one — the same handler is
+        // called by hand rather than letting the upload look like a bad file.
+        await handleUnauthorized(API_ENDPOINTS.UPLOADS);
+        return null;
+      }
       if (!response.ok) {
         const detail = await response.json().catch(() => null);
         Toast.show({ type: 'error', text1: detail?.detail || 'Upload failed' });

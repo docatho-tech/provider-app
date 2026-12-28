@@ -20,5 +20,9 @@ export default function Index() {
 
   if (persona === 'doctor') return <DoctorHomePage />
   if (persona === 'lab') return <LabHomePage />
-  return <ChemistHomePage />
+  if (persona === 'pharmacy') return <ChemistHomePage />
+  // `unknown` — the profile call did not answer. The tabs layout owns that
+  // state and is showing the retry over the whole shell; falling through to the
+  // pharmacy dashboard here is what used to hand a doctor the wrong app.
+  return <View className='flex-1 bg-page' />
 }

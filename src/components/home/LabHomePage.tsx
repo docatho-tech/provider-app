@@ -125,7 +125,7 @@ export const BookingRow = ({ booking, first, onPress }: {
           ) : null}
         </View>
       )}
-      day={slot ? dayLabel(slot) : 'Unscheduled'}
+      day={slot ? dayLabel(slot) : 'Not allotted'}
       time={slot ? timeLabel(slot) : '—'}
       onPress={onPress}
     />

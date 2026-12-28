@@ -8,7 +8,8 @@ import { ConsultationMessage } from '@/interfaces/healthcare'
 import { replaceUrlParams } from '@/utils/base'
 import { timeLabel } from '@/utils/schedule'
 import Feather from '@expo/vector-icons/Feather'
-import { useLocalSearchParams } from 'expo-router'
+import { Ionicons } from '@expo/vector-icons'
+import { RelativePathString, useLocalSearchParams, useRouter } from 'expo-router'
 import React, { useEffect, useRef, useState } from 'react'
 import {
   ActivityIndicator,
@@ -32,9 +33,18 @@ const POLL_MS = 10_000
 
 const ConsultationChat = () => {
   const { appointmentId, patientName } = useLocalSearchParams<{ appointmentId: string; patientName?: string }>()
+  const router = useRouter()
   const { bottom } = useCustomSafeAreaInsets()
   const [messages, setMessages] = useState<ConsultationMessage[]>([])
   const [draft, setDraft] = useState('')
+  /*
+   * The API enforces the reply window (open 15 minutes before the slot, closed
+   * a day after it ends) and answers 403. There is deliberately no local clock
+   * check mirroring it — a provider's phone running slow would lock them out of
+   * a consultation that is live on the server. Instead the 403 is shown here,
+   * above the composer, rather than only as a toast that vanishes.
+   */
+  const [closedReason, setClosedReason] = useState<string | null>(null)
   const listRef = useRef<FlatList<ConsultationMessage>>(null)
 
   const url = replaceUrlParams(API_ENDPOINTS.APPOINTMENT_MESSAGES, { appointmentId })
@@ -62,19 +72,48 @@ const ConsultationChat = () => {
       const res = await requestPOST({ kind: 'text', body })
       if (res.status === 201) {
         setMessages((prev) => [...prev, res.data])
+        setClosedReason(null)
         listRef.current?.scrollToEnd({ animated: true })
         return
       }
       setDraft(body)
-    } catch {
+    } catch (e: any) {
+      if (e?.response?.status === 403) {
+        setClosedReason(
+          e.response.data?.detail || 'This consultation is closed to new messages.',
+        )
+      }
       // useAxios already toasted why. Put the text back so it is not lost.
       setDraft(body)
     }
   }
 
+  /*
+   * Both call buttons land in the same 100ms room as the appointment's video
+   * screen — there is one consultation and one room, not an audio stack beside
+   * a video one. `mode` only tells the lobby which call the doctor asked for.
+   */
+  const startCall = (mode: 'audio' | 'video') => router.push({
+    pathname: '/appointments/[appointmentId]/video' as RelativePathString,
+    params: { appointmentId, patientName: patientName || 'Patient', mode },
+  })
+
   return (
     <View className='flex-1 bg-page'>
-      <ScreenHeader title={patientName || 'Messages'} backButtonRoute='/appointments' />
+      <ScreenHeader
+        title={patientName || 'Messages'}
+        backButtonRoute='/appointments'
+        right={
+          <View className='flex-row items-center gap-x-[16px]'>
+            <Pressable hitSlop={10} onPress={() => startCall('audio')} accessibilityLabel='Start voice call'>
+              <Ionicons name='call' size={21} color={Colors.primary} />
+            </Pressable>
+            <Pressable hitSlop={10} onPress={() => startCall('video')} accessibilityLabel='Start video call'>
+              <Ionicons name='videocam' size={23} color={Colors.primary} />
+            </Pressable>
+          </View>
+        }
+      />
 
       {isLoading && messages.length === 0 ? (
         <ActivityIndicator className='mt-[40px]' color={Colors.primary} />
@@ -98,26 +137,41 @@ const ConsultationChat = () => {
 
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View
-          className='flex-row items-end gap-x-[8px] px-[16px] pt-[10px] bg-white border-t border-primary/10'
+          className='px-[16px] pt-[10px] bg-white border-t border-primary/10'
           style={{ paddingBottom: bottom + 10 }}
         >
+          {closedReason ? (
+            <ThemedText
+              size='small'
+              className='mb-[8px] text-center'
+              style={{ color: Colors.mutedTextColor }}
+            >
+              {closedReason}
+            </ThemedText>
+          ) : null}
+          <View className='flex-row items-end gap-x-[8px]'>
           <TextInput
             value={draft}
             onChangeText={setDraft}
-            placeholder='Message the patient'
+            placeholder={closedReason ? 'Messaging is closed' : 'Message the patient'}
             placeholderTextColor={Colors.mutedTextColor}
+            editable={!closedReason}
             multiline
             className='flex-1 max-h-[110px] px-[14px] py-[10px] rounded-[20px] border border-primary/20'
             style={{ color: Colors.primaryTextColor }}
           />
           <Pressable
             onPress={send}
-            disabled={sending || !draft.trim()}
+            disabled={sending || !draft.trim() || !!closedReason}
             className='h-[42px] w-[42px] rounded-full items-center justify-center'
-            style={{ backgroundColor: Colors.primary, opacity: sending || !draft.trim() ? 0.4 : 1 }}
+            style={{
+              backgroundColor: Colors.primary,
+              opacity: sending || !draft.trim() || closedReason ? 0.4 : 1,
+            }}
           >
             <Feather name='send' size={18} color='#FFFFFF' />
           </Pressable>
+          </View>
         </View>
       </KeyboardAvoidingView>
     </View>

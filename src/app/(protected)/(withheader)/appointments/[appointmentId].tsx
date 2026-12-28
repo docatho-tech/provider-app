@@ -19,6 +19,7 @@ import { getFormattedPrice } from '@/utils/base'
 import { countdownLabel, dayLabel, patientMeta, slotLabel, timeLabel } from '@/utils/schedule'
 import { useNow } from '@/hooks/useNow'
 import Feather from '@expo/vector-icons/Feather'
+import { Ionicons } from '@expo/vector-icons'
 import { RelativePathString, useLocalSearchParams, useRouter } from 'expo-router'
 import React, { useEffect, useState } from 'react'
 import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, View } from 'react-native'
@@ -30,6 +31,7 @@ const STATUS_TOAST: Record<string, string> = {
   confirmed: 'Appointment accepted',
   completed: 'Appointment completed',
   cancelled: 'Appointment cancelled',
+  no_show: 'Marked as no show',
 }
 
 /**
@@ -82,9 +84,9 @@ const AppointmentDetail = () => {
     ],
   )
 
-  // There is one `cancelled` status for both of these, so the reason is the
-  // only thing that tells a no-show apart from a doctor calling in sick — and
-  // the two differ on whether the patient is owed their money back.
+  // A no-show has its own status: the two differ on whether the patient is owed
+  // their money back, and reconciliation cannot tell them apart from a reason
+  // string. The reason is still sent, because it is what the patient is shown.
   const confirmCancel = () => Alert.alert(
     'Cancel this appointment?',
     'The patient is told straight away. This cannot be undone from the app.',
@@ -92,7 +94,7 @@ const AppointmentDetail = () => {
       { text: 'Keep it', style: 'cancel' },
       {
         text: 'Patient did not show',
-        onPress: () => updateStatus('cancelled', 'Patient did not show up'),
+        onPress: () => updateStatus('no_show', 'Patient did not show up'),
       },
       {
         text: 'I cannot take it',
@@ -159,18 +161,39 @@ const AppointmentDetail = () => {
     params: { appointmentId: String(appointment.id) },
   })
 
-  const joinVideo = () => router.push({
+  /*
+   * One consultation, one 100ms room: both call buttons and the footer land on
+   * the same lobby, and `mode` only tells it which call the doctor asked for.
+   * Gated on `joinable` for the same reason the footer is — the token endpoint
+   * refuses an unpaid or out-of-window appointment, so an always-visible call
+   * icon would just be a button that errors.
+   */
+  const startCall = (mode: 'audio' | 'video') => router.push({
     pathname: '/appointments/[appointmentId]/video' as RelativePathString,
     params: {
       appointmentId: String(appointment.id),
       patientName: appointment.patient_name || 'Patient',
       scheduledAt: appointment.scheduled_at,
+      mode,
     },
   })
 
   return (
     <View className='flex-1 bg-page'>
-      <ScreenHeader title={title} backButtonRoute='/appointments' />
+      <ScreenHeader
+        title={title}
+        backButtonRoute='/appointments'
+        right={joinable ? (
+          <View className='flex-row items-center gap-x-[16px]'>
+            <Pressable hitSlop={10} onPress={() => startCall('audio')} accessibilityLabel='Start voice call'>
+              <Ionicons name='call' size={21} color={Colors.primary} />
+            </Pressable>
+            <Pressable hitSlop={10} onPress={() => startCall('video')} accessibilityLabel='Start video call'>
+              <Ionicons name='videocam' size={23} color={Colors.primary} />
+            </Pressable>
+          </View>
+        ) : undefined}
+      />
 
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24, gap: 16 }}>
         {isPending && autoAcceptIn ? (
@@ -246,7 +269,7 @@ const AppointmentDetail = () => {
           <Card>
             <CardSection
               icon={<Feather name='x-circle' size={15} color={Colors.primaryTextColor} />}
-              title='Cancelled'
+              title={appointment.status === 'no_show' ? 'No show' : 'Cancelled'}
             />
             <CardRow first>
               <ThemedText size='small' style={{ color: Colors.secondaryTextColor }}>
@@ -350,13 +373,13 @@ const AppointmentDetail = () => {
             </View>
             {joinable ? (
               <View className='flex-1'>
-                <ActionButton title='Join Consultation' tone='primary' onPress={joinVideo} />
+                <ActionButton title='Join Consultation' tone='primary' onPress={() => startCall('video')} />
               </View>
             ) : null}
           </>
         ) : joinable ? (
           <View className='flex-1'>
-            <ActionButton title='Join Consultation' tone='primary' onPress={joinVideo} />
+            <ActionButton title='Join Consultation' tone='primary' onPress={() => startCall('video')} />
           </View>
         ) : (
           <View className='flex-1'>

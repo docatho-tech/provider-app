@@ -20,14 +20,14 @@ const Login = () => {
   const router = useRouter();
   const { requestPOST: sendOTP, isLoading: isSendingOTP } = useAxios<{detail: string}>(API_ENDPOINTS.SEND_OTP);
 
-  const handleSendOTP = async (values: typeof initialValues, {resetForm}: FormikHelpers<typeof initialValues>) => {
-    const body = {
-      phone: `+91${values.phone}`
-    }
-    const response = await sendOTP(body);
-    if(response.status === 200) {
-      router.push(`/otp?phone=${values.phone}`);
-      // resetForm();
+  const handleSendOTP = async (values: typeof initialValues, { setFieldError }: FormikHelpers<typeof initialValues>) => {
+    try {
+      const response = await sendOTP({ phone: `+91${values.phone}` });
+      if (response.status === 200) router.push(`/otp?phone=${values.phone}`);
+    } catch (error: any) {
+      // The toast is gone in 3s; an unregistered partner needs the reason to stay on screen.
+      const detail = error?.response?.data?.detail;
+      setFieldError('phone', typeof detail === 'string' ? detail : 'Could not send the OTP. Please try again.');
     }
   }
   return (
